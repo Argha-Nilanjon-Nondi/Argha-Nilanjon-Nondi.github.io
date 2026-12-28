@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BanglaHS-Bench | Bangla Hate Speech Classification Analysis Benchmark</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Hind Siliguri for crisp Bangla rendering -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            bangla: ['Hind Siliguri', 'Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              850: '#151e32',
+              925: '#0b1120',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0b1120;
+      color: #e2e8f0;
+      background-image: 
+        radial-gradient(at 0% 0%, rgba(79, 70, 229, 0.14) 0px, transparent 50%),
+        radial-gradient(at 100% 0%, rgba(16, 185, 129, 0.10) 0px, transparent 50%),
+        linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+    }
+
+    .bangla-text {
+      font-family: 'Hind Siliguri', 'Inter', sans-serif;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+
+    .glass-card {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+
+    .tab-active {
+      background: linear-gradient(135deg, rgba(79, 70, 229, 0.25), rgba(16, 185, 129, 0.15));
+      border-color: rgba(99, 102, 241, 0.6);
+      color: #ffffff;
+      box-shadow: 0 4px 20px -4px rgba(79, 70, 229, 0.35);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-500 selection:text-white">
+
+  <!-- Toast Notification (Replaces alert()) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-40 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold text-lg tracking-tight text-white">BanglaHS<span class="text-indigo-400">-Bench</span></span>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Binary • {0, 1}</span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden md:block">Unified Binary Bangla Hate Speech Classification Benchmark (text + label)</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <a href="#models-section" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+          </svg>
+          <span class="hidden sm:inline">Models Tested</span>
+        </a>
+        <button onclick="copyAllCitations()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+          <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+          <span>Copy All BibTeX</span>
+        </button>
+        <a href="#licensing-footer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+          </svg>
+          <span class="hidden sm:inline">License Audit</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Wrapper -->
+  <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+
+    <!-- Hero Banner -->
+    <section class="glass-card rounded-2xl p-6 sm:p-8 relative overflow-hidden">
+      <div class="absolute -right-20 -top-20 w-72 h-72 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
+      <div class="absolute -left-20 -bottom-20 w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+      <div class="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+        <div class="space-y-3 max-w-3xl">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">
+              <span>Binary Classification Benchmark</span>
+              <span>•</span>
+              <span>Bangla Social Media Hate Speech</span>
+            </span>
+            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-mono font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+              Schema: text + label + source
+            </span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight leading-tight">
+            Bangla Hate Speech Binary Classification Benchmark
+          </h1>
+          <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
+            A unified, deduplicated binary hate speech evaluation benchmark consolidating four peer-reviewed Bangla datasets (2020–2025) into a clean three-column <code class="px-1.5 py-0.5 rounded bg-slate-800 text-indigo-300 font-mono text-xs">text</code>, <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 font-mono text-xs">label</code> (<code class="font-mono text-xs">1</code> = Hate, <code class="font-mono text-xs">0</code> = Non-Hate), and <code class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 font-mono text-xs">source</code> structure with zero nulls.
+          </p>
+
+          <!-- Kaggle Dataset Link & Files -->
+          <div class="flex flex-wrap items-center gap-3 pt-2">
+            <a href="https://www.kaggle.com/datasets/icpcavunic/banglahs-bench" target="_blank" rel="noopener noreferrer"
+              class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-indigo-500/25 transition">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" />
+              </svg>
+              <span>Download BanglaHS-Bench (Kaggle)</span>
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+              </svg>
+            </a>
+            <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-slate-300">
+              <span class="px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700/80">BanglaHS_Bench.csv</span>
+              <span class="px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700/80">train.csv <span class="text-indigo-400">(73,880)</span></span>
+              <span class="px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700/80">test.csv <span class="text-emerald-400">(18,470)</span></span>
+            </div>
+          </div>
+
+          <!-- Deduplication Summary Strip -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
+            <div class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Before Dedup</div>
+              <div class="text-sm font-mono font-bold text-slate-200 mt-0.5">115,889</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Exact Dupes Dropped</div>
+              <div class="text-sm font-mono font-bold text-amber-300 mt-0.5">-19,557</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Conflicts Dropped</div>
+              <div class="text-sm font-mono font-bold text-rose-300 mt-0.5">-3,982 <span class="text-[10px] text-slate-400 font-normal">(1,991 txt)</span></div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-emerald-950/30 border border-emerald-500/30">
+              <div class="text-[10px] uppercase tracking-wider text-emerald-400 font-semibold">Final Clean Rows</div>
+              <div class="text-sm font-mono font-bold text-white mt-0.5">92,350</div>
+            </div>
+          </div>
+
+          <!-- Standardized Source Identifiers -->
+          <div class="pt-1 space-y-1.5">
+            <span class="text-slate-400 font-sans text-xs font-medium">Sources:</span>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+              <div class="flex items-start gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700/80">
+                <span class="font-mono text-amber-300 shrink-0 font-semibold">hate-emotion-2025</span>
+                <span class="text-slate-300 leading-snug">Hate speech driven emotion recognition dataset for Bangla text</span>
+              </div>
+              <div class="flex items-start gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700/80">
+                <span class="font-mono text-amber-300 shrink-0 font-semibold">bd-shs-2022</span>
+                <span class="text-slate-300 leading-snug">BD-SHS: A Benchmark Dataset for Learning to Detect Online Bangla Hate Speech in Different Social Contexts</span>
+              </div>
+              <div class="flex items-start gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700/80">
+                <span class="font-mono text-amber-300 shrink-0 font-semibold">bengali-hs-2020</span>
+                <span class="text-slate-300 leading-snug">Hate Speech detection in the Bengali language: A dataset and its baseline evaluation</span>
+              </div>
+              <div class="flex items-start gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700/80">
+                <span class="font-mono text-amber-300 shrink-0 font-semibold">banhate-2025</span>
+                <span class="text-slate-300 leading-snug">BanHate: An Up-to-Date and Fine-Grained Bangla Hate Speech Dataset</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick License & Schema Summary -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 lg:w-80 shrink-0 space-y-2.5">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Benchmark Governance</div>
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-300">Final Clean Rows:</span>
+            <span class="px-2 py-0.5 rounded-lg bg-indigo-500/15 text-white font-mono font-bold">92,350</span>
+          </div>
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-300">Columns / Nulls:</span>
+            <span class="px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-300 font-mono font-medium">3 Cols • 0 Nulls</span>
+          </div>
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-300">Stratified Split (80/20):</span>
+            <span class="px-2 py-0.5 rounded-lg bg-slate-800 text-slate-200 font-mono font-medium">73,880 / 18,470</span>
+          </div>
+          <!-- Overall Class Balance Summary -->
+          <div class="space-y-1.5 pt-1">
+            <div class="flex items-center justify-between text-[11px] font-mono">
+              <span class="text-rose-300 font-semibold">1 (Hate): 40,088 (43.4%)</span>
+              <span class="text-emerald-300 font-semibold">0 (Non): 52,262 (56.6%)</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden flex">
+              <div class="bg-rose-500 h-full" style="width: 43.4%" title="Hate (1): 40,088 (43.4%)"></div>
+              <div class="bg-emerald-500 h-full" style="width: 56.6%" title="Non-Hate (0): 52,262 (56.6%)"></div>
+            </div>
+          </div>
+          <div class="flex items-center justify-between text-xs pt-1 border-t border-slate-800">
+            <span class="text-slate-300">Commercial-Permissive:</span>
+            <span class="px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-300 font-mono font-medium">3 Datasets (MIT / CC BY)</span>
+          </div>
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-300">Non-Commercial Only:</span>
+            <span class="px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-300 font-mono font-medium">1 Dataset (CC BY-NC)</span>
+          </div>
+          <p class="text-[11px] text-slate-400 pt-1 border-t border-slate-800">
+            Split with <code class="font-mono text-indigo-300">split_by_source_and_label</code> (<code class="font-mono">seed=42</code>). Filter sources below.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TESTED MODELS & BENCHMARK EVALUATION RESULTS                          -->
+    <!-- ===================================================================== -->
+    <section id="models-section" class="space-y-6 scroll-mt-20">
+      <div class="glass-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2">
+            <h2 class="text-base sm:text-lg font-bold text-white">Tested Models &amp; Evaluation Results</h2>
+            <span id="models-count-badge" class="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+              1 Model Evaluated
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">
+            Baseline &amp; fine-tuned models evaluated on the official stratified <code class="font-mono text-emerald-300">test.csv</code> split (<code class="font-mono text-slate-300">18,470</code> samples: <code class="font-mono text-slate-300">10,453</code> Non-Hate / <code class="font-mono text-slate-300">8,017</code> Hate)
+          </p>
+        </div>
+        <div class="flex items-center gap-2 text-xs font-mono text-slate-400">
+          <span class="px-2.5 py-1 rounded-lg bg-slate-900/90 border border-slate-800">Metric Focus: <strong class="text-indigo-300">F1 (Hate)</strong> &amp; <strong class="text-emerald-300">Macro F1</strong></span>
+        </div>
+      </div>
+
+      <!-- Summary Leaderboard Table -->
+      <div class="glass-card rounded-2xl overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-800/80 flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Benchmark Leaderboard</span>
+          <span class="text-[11px] font-mono text-slate-500">Sorted by Hate F1 Score</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800/80 bg-slate-900/50 text-[11px] font-mono uppercase tracking-wider text-slate-400">
+                <th class="py-3 px-5">Rank</th>
+                <th class="py-3 px-4">Model</th>
+                <th class="py-3 px-4 text-right">Accuracy</th>
+                <th class="py-3 px-4 text-right">Hate F1 (Class 1)</th>
+                <th class="py-3 px-4 text-right">Macro F1</th>
+                <th class="py-3 px-4 text-right">Weighted F1</th>
+                <th class="py-3 px-5 text-right">Notebook</th>
+              </tr>
+            </thead>
+            <tbody id="models-leaderboard-body" class="divide-y divide-slate-800/70 text-xs font-mono">
+              <!-- Populated via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Detailed Model Evaluation Cards -->
+      <div id="tested-models-container" class="space-y-6">
+        <!-- Populated dynamically via JS -->
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- DATASET EXPLORER & LICENSING (MAIN VIEW)                              -->
+    <!-- ===================================================================== -->
+    <section id="datasets-section" class="space-y-6">
+      <!-- Filter Bar for Licensing -->
+      <div class="glass-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-base font-bold text-white">Constituent Datasets &amp; Research Papers</h2>
+          <p class="text-xs text-slate-400">Four source corpora mapped to a unified binary schema with verified paper links, dataset links, citations, and licenses</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="filterDatasets('ALL')" id="lic-btn-ALL" class="lic-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 text-white transition cursor-pointer">
+            All (4)
+          </button>
+          <button onclick="filterDatasets('COMMERCIAL')" id="lic-btn-COMMERCIAL" class="lic-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition cursor-pointer">
+            Commercial Allowed (MIT / CC BY 4.0)
+          </button>
+          <button onclick="filterDatasets('NC')" id="lic-btn-NC" class="lic-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition cursor-pointer">
+            Non-Commercial (CC BY-NC 4.0)
+          </button>
+        </div>
+      </div>
+
+      <!-- Dataset Cards Grid -->
+      <div id="dataset-cards-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Populated dynamically via JS -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Licensing & Attribution Compliance Footer -->
+  <footer id="licensing-footer" class="border-t border-slate-800 bg-slate-950/90 mt-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h3 class="text-sm font-bold text-white">Dataset Licensing &amp; Attribution Compliance</h3>
+          <p class="text-xs text-slate-400 mt-1 max-w-3xl">
+            Users redistributing splits or publishing derivative models must adhere to each upstream dataset's license terms and cite the corresponding research publications. Underlying social media comments remain subject to original platform terms and third-party rights.
+          </p>
+        </div>
+        <button onclick="copyAllCitations()" class="self-start md:self-center px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition cursor-pointer shrink-0">
+          Copy Complete BibTeX Bundle
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
+          <div class="font-semibold text-white">0. Hate-Driven Emotion (2025)</div>
+          <div class="text-emerald-400 font-mono text-[11px] mt-0.5">License: CC BY 4.0</div>
+          <div class="text-slate-400 text-[11px] mt-1">Attribution required; commercial &amp; derivative use permitted.</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
+          <div class="font-semibold text-white">1. BD-SHS (LREC 2022)</div>
+          <div class="text-emerald-400 font-mono text-[11px] mt-0.5">License: MIT (Data) / CC BY-NC 4.0 (Paper)</div>
+          <div class="text-slate-400 text-[11px] mt-1">Retain Copyright (c) 2021 naurosromim notice for dataset files.</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
+          <div class="font-semibold text-white">2. Bengali-HS 30k (2020)</div>
+          <div class="text-amber-400 font-mono text-[11px] mt-0.5">License: CC BY-NC 4.0</div>
+          <div class="text-slate-400 text-[11px] mt-1">Strictly Non-Commercial research &amp; educational use with credit.</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
+          <div class="font-semibold text-white">3. BanHate (BLP-2025)</div>
+          <div class="text-emerald-400 font-mono text-[11px] mt-0.5">License: MIT</div>
+          <div class="text-slate-400 text-[11px] mt-1">Permissive open-source &amp; commercial reuse with copyright notice.</div>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ======================================================================= -->
+  <!-- JAVASCRIPT DATA & INTERACTIVE LOGIC                                     -->
+  <!-- ======================================================================= -->
+  <script>
+    // 0. Tested Models Metadata (Append new models here to automatically update Leaderboard & Cards)
+    const TESTED_MODELS = [
+      {
+        id: "banglabert",
+        name: "BanglaBERT",
+        backbone: "Transformer Encoder (Bangla Pretrained LM)",
+        notebookUrl: "https://www.kaggle.com/code/icpcavunic/banglahs-bench-banglabert-testing",
+        notebookSlug: "icpcavunic/banglahs-bench-banglabert-testing",
+        split: "test.csv (18,470 samples)",
+        exactF1: 0.8436682285644739,
+        accuracy: 0.86,
+        exactAccuracy: (8969 + 6932) / 18470,
+        macroAvg: { precision: 0.86, recall: 0.86, f1: 0.86, support: 18470 },
+        weightedAvg: { precision: 0.86, recall: 0.86, f1: 0.86, support: 18470 },
+        classes: [
+          { label: "0", name: "Non-Hate", precision: 0.89, recall: 0.86, f1: 0.87, support: 10453 },
+          { label: "1", name: "Hate", precision: 0.82, recall: 0.86, f1: 0.84, support: 8017 }
+        ],
+        confusionMatrix: {
+          tn: 8969, // Actual 0, Predicted 0
+          fp: 1484, // Actual 0, Predicted 1
+          fn: 1085, // Actual 1, Predicted 0
+          tp: 6932  // Actual 1, Predicted 1
+        }
+      }
+    ];
+
+    // 1. Structured Dataset Metadata (Exact User-Provided Titles, Links, Citations, Licenses & Selected Columns)
+    const DATASETS = [
+      {
+        id: "hate-emotion-2025",
+        index: 0,
+        shortName: "Mendeley Data V1 (2025)",
+        title: "Hate speech driven emotion recognition dataset for Bangla text",
+        authors: "Md Masudur Rahman, K.M Azharul Hasan",
+        venue: "Mendeley Data, V1 • DOI: 10.17632/2py5gb6xh7.1",
+        year: 2025,
+        selectedColumns: { text: "Comments", label: "HateSpeech" },
+        stats: { rows: "16,407", cols: "3" },
+        uniqueCount: 2,
+        distribution: {
+          hateLabel: "'hate'",
+          hateCount: "8,326",
+          hatePct: 50.7,
+          nonHateLabel: "'nonhate'",
+          nonHateCount: "8,081",
+          nonHatePct: 49.3
+        },
+        binaryMapping: "Hate Speech categories → 1 • Non-Hate categories → 0",
+        license: "CC BY 4.0",
+        commercialAllowed: true,
+        datasetUrl: "https://data.mendeley.com/datasets/2py5gb6xh7/1",
+        paperUrl: "http://dx.doi.org/10.17632/2py5gb6xh7",
+        citationText: "Rahman, Md Masudur; Hasan, K.M Azharul (2025), “Hate speech driven emotion recognition dataset for Bangla text”, Mendeley Data, V1, doi: 10.17632/2py5gb6xh7.1",
+        bibtex: `@dataset{rahman2025hateemotion,
+  author = {Rahman, Md Masudur and Hasan, K.M Azharul},
+  title = {Hate speech driven emotion recognition dataset for Bangla text},
+  year = {2025},
+  publisher = {Mendeley Data},
+  version = {V1},
+  doi = {10.17632/2py5gb6xh7.1},
+  url = {https://data.mendeley.com/datasets/2py5gb6xh7/1}
+}`
+      },
+      {
+        id: "bd-shs-2022",
+        index: 1,
+        shortName: "LREC 2022 • 50,281 Rows",
+        title: "BD-SHS: A Benchmark Dataset for Learning to Detect Online Bangla Hate Speech in Different Social Contexts",
+        authors: "Nauros Romim, Mosahed Ahmed, Md Saiful Islam, Arnab Sen Sharma, Hriteshwar Talukder, Mohammad Ruhul Amin",
+        venue: "Proceedings of the Thirteenth Language Resources and Evaluation Conference (LREC 2022)",
+        year: 2022,
+        selectedColumns: { text: "sentence", label: "hate speech" },
+        stats: { rows: "50,281", cols: "4" },
+        uniqueCount: 2,
+        distribution: {
+          hateLabel: "1",
+          hateCount: "24,156",
+          hatePct: 48.0,
+          nonHateLabel: "0",
+          nonHateCount: "26,125",
+          nonHatePct: 52.0
+        },
+        binaryMapping: "Level 1 HS (24,156) → 1 • NH (26,125) → 0",
+        license: "MIT License",
+        commercialAllowed: true,
+        datasetUrl: "https://www.kaggle.com/datasets/naurosromim/bdshs/data",
+        paperUrl: "https://www.lrec-conf.org/proceedings/lrec2022/pdf/2022.lrec-1.552.pdf",
+        citationText: "Nauros Romim, Mosahed Ahmed, Md Saiful Islam, Arnab Sen Sharma, Hriteshwar Talukder, and Mohammad Ruhul Amin. 2022. BD-SHS: A Benchmark Dataset for Learning to Detect Online Bangla Hate Speech in Different Social Contexts. In Proceedings of the Thirteenth Language Resources and Evaluation Conference, pages 5153–5162, Marseille, France. European Language Resources Association.",
+        bibtex: `@inproceedings{romim-etal-2022-bd,
+  title = "{BD}-{SHS}: A Benchmark Dataset for Learning to Detect Online {B}angla Hate Speech in Different Social Contexts",
+  author = "Romim, Nauros and Ahmed, Mosahed and Islam, Md Saiful and Sharma, Arnab Sen and Talukder, Hriteshwar and Amin, Mohammad Ruhul",
+  booktitle = "Proceedings of the Thirteenth Language Resources and Evaluation Conference",
+  month = jun,
+  year = "2022",
+  address = "Marseille, France",
+  publisher = "European Language Resources Association",
+  url = "https://aclanthology.org/2022.lrec-1.552/",
+  pages = "5153--5162"
+}`
+      },
+      {
+        id: "bengali-hs-2020",
+        index: 2,
+        shortName: "arXiv 2020 • 30,000 Rows",
+        title: "Hate Speech detection in the Bengali language: A dataset and its baseline evaluation",
+        authors: "Nauros Romim, Mosahed Ahmed, Hriteshwar Talukder, Md Saiful Islam",
+        venue: "arXiv preprint arXiv:2012.09686",
+        year: 2020,
+        selectedColumns: { text: "sentence", label: "hate" },
+        stats: { rows: "30,000", cols: "3" },
+        uniqueCount: 2,
+        distribution: {
+          hateLabel: "1",
+          hateCount: "10,000",
+          hatePct: 33.3,
+          nonHateLabel: "0",
+          nonHateCount: "20,000",
+          nonHatePct: 66.7
+        },
+        binaryMapping: "hate: 1 (10,000) → 1 • hate: 0 (20,000) → 0",
+        license: "Attribution-NonCommercial 4.0 International",
+        commercialAllowed: false,
+        datasetUrl: "https://www.kaggle.com/datasets/naurosromim/bengali-hate-speech-dataset",
+        paperUrl: "https://arxiv.org/pdf/2012.09686",
+        citationText: "Romim, N., Ahmed, M., Talukder, H., & Islam, M. S. (2020). Hate Speech detection in the Bengali language: A dataset and its baseline evaluation. arXiv preprint arXiv:2012.09686.",
+        bibtex: `@article{romim2020hate,
+  title={Hate Speech detection in the Bengali language: A dataset and its baseline evaluation},
+  author={Romim, Nauros and Ahmed, Mosahed and Talukder, Hriteshwar and Islam, Md Saiful},
+  journal={arXiv preprint arXiv:2012.09686},
+  year={2020}
+}`
+      },
+      {
+        id: "banhate-2025",
+        index: 3,
+        shortName: "BLP-2025 • ACL Anthology",
+        title: "BanHate: An Up-to-Date and Fine-Grained Bangla Hate Speech Dataset",
+        authors: "Faisal Hossain Raquib, Akm Moshiur Rahman Mazumder, Md Tahmid Hasan Fuad, Md Farhan Ishmam, Md Fahim",
+        venue: "Proceedings of the Second Workshop on Bangla Language Processing (BLP-2025)",
+        year: 2025,
+        selectedColumns: { text: "Comment", label: "H/NH" },
+        stats: { rows: "19,203", cols: "10" },
+        uniqueCount: 2,
+        distribution: {
+          hateLabel: "'H'",
+          hateCount: "9,155",
+          hatePct: 47.7,
+          nonHateLabel: "'NH'",
+          nonHateCount: "10,048",
+          nonHatePct: 52.3
+        },
+        binaryMapping: "Stage-1 Hate → 1 • Non-Hate → 0",
+        license: "MIT License",
+        commercialAllowed: true,
+        datasetUrl: "https://huggingface.co/datasets/aplycaebous/BanHate",
+        paperUrl: "https://aclanthology.org/2025.banglalp-1.19.pdf",
+        citationText: "Faisal Hossain Raquib, Akm Moshiur Rahman Mazumder, Md Tahmid Hasan Fuad, Md Farhan Ishmam, and Md Fahim. 2025. BanHate: An Up-to-Date and Fine-Grained Bangla Hate Speech Dataset. In Proceedings of the Second Workshop on Bangla Language Processing (BLP-2025), pages 237–248, Mumbai, India. Association for Computational Linguistics.",
+        bibtex: `@inproceedings{raquib-etal-2025-banhate,
+  title = "{B}an{H}ate: An Up-to-Date and Fine-Grained {B}angla Hate Speech Dataset",
+  author = "Raquib, Faisal Hossain and Mazumder, Akm Moshiur Rahman and Fuad, Md Tahmid Hasan and Ishmam, Md Farhan and Fahim, Md",
+  booktitle = "Proceedings of the Second Workshop on Bangla Language Processing (BLP-2025)",
+  year = "2025",
+  address = "Mumbai, India",
+  publisher = "Association for Computational Linguistics",
+  url = "https://aclanthology.org/2025.banglalp-1.19/",
+  pages = "237--248"
+}`
+      }
+    ];
+
+    // Toast Utility
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bgClass = type === 'success'
+        ? 'bg-slate-900 border-emerald-500/50 text-emerald-300'
+        : 'bg-slate-900 border-indigo-500/50 text-indigo-300';
+
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-xl text-xs font-medium backdrop-blur-md transition-all duration-300 ${bgClass}`;
+      toast.innerHTML = `
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+        </svg>
+        <span>${message}</span>
+      `;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    // Clipboard Copy Helper
+    function copyTextToClipboard(text, label) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(`Copied ${label} to clipboard!`);
+      } catch (err) {
+        showToast('Unable to copy automatically. Please select and copy manually.', 'info');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function copyCitation(id, format) {
+      const ds = DATASETS.find(d => d.id === id);
+      if (!ds) return;
+      if (format === 'bibtex') {
+        copyTextToClipboard(ds.bibtex, `${ds.shortName} BibTeX`);
+      } else {
+        copyTextToClipboard(ds.citationText, `Citation for "${ds.title}"`);
+      }
+    }
+
+    function copyAllCitations() {
+      const bundle = DATASETS.map(d => d.bibtex).join('\n\n');
+      copyTextToClipboard(bundle, 'All 4 BibTeX Citations');
+    }
+
+    // Render Tested Models Leaderboard & Detailed Cards
+    function renderTestedModels() {
+      const sorted = [...TESTED_MODELS].sort((a, b) => b.exactF1 - a.exactF1);
+      const countBadge = document.getElementById('models-count-badge');
+      if (countBadge) {
+        countBadge.textContent = `${sorted.length} ${sorted.length === 1 ? 'Model' : 'Models'} Evaluated`;
+      }
+
+      // 1. Leaderboard Rows
+      const tbody = document.getElementById('models-leaderboard-body');
+      tbody.innerHTML = sorted.map((m, idx) => `
+        <tr class="hover:bg-slate-800/40 transition">
+          <td class="py-3.5 px-5">
+            <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-bold text-[11px]">
+              #${idx + 1}
+            </span>
+          </td>
+          <td class="py-3.5 px-4">
+            <div class="font-sans font-bold text-white text-sm">${m.name}</div>
+            <div class="text-[11px] font-sans text-slate-400">${m.backbone}</div>
+          </td>
+          <td class="py-3.5 px-4 text-right text-slate-200 font-semibold">${(m.exactAccuracy * 100).toFixed(2)}%</td>
+          <td class="py-3.5 px-4 text-right text-indigo-300 font-bold">${m.exactF1.toFixed(4)}</td>
+          <td class="py-3.5 px-4 text-right text-emerald-300 font-semibold">${m.macroAvg.f1.toFixed(2)}</td>
+          <td class="py-3.5 px-4 text-right text-slate-200">${m.weightedAvg.f1.toFixed(2)}</td>
+          <td class="py-3.5 px-5 text-right">
+            <a href="${m.notebookUrl}" target="_blank" rel="noopener noreferrer"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-indigo-600 text-slate-200 hover:text-white border border-slate-700 hover:border-indigo-500 text-[11px] font-sans font-semibold transition">
+              <span>Kaggle</span>
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+              </svg>
+            </a>
+          </td>
+        </tr>
+      `).join('');
+
+      // 2. Detailed Model Evaluation Cards
+      const container = document.getElementById('tested-models-container');
+      container.innerHTML = sorted.map((m) => {
+        const cm = m.confusionMatrix;
+        const actual0 = cm.tn + cm.fp;
+        const actual1 = cm.fn + cm.tp;
+        const tnPct = ((cm.tn / actual0) * 100).toFixed(2);
+        const fpPct = ((cm.fp / actual0) * 100).toFixed(2);
+        const fnPct = ((cm.fn / actual1) * 100).toFixed(2);
+        const tpPct = ((cm.tp / actual1) * 100).toFixed(2);
+
+        return `
+          <article class="glass-card rounded-2xl p-6 space-y-6">
+            <!-- Card Header -->
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-800/80">
+              <div class="space-y-1.5">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h3 class="text-lg sm:text-xl font-extrabold text-white tracking-tight">${m.name}</h3>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">
+                    ${m.backbone}
+                  </span>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-slate-800 text-slate-300 border border-slate-700">
+                    ${m.split}
+                  </span>
+                </div>
+                <p class="text-xs text-slate-400 font-mono">
+                  Kaggle Notebook: <span class="text-slate-300">${m.notebookSlug}</span>
+                </p>
+              </div>
+
+              <a href="${m.notebookUrl}" target="_blank" rel="noopener noreferrer"
+                class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-lg shadow-emerald-500/20 transition shrink-0">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+                </svg>
+                <span>View Kaggle Testing Notebook</span>
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                </svg>
+              </a>
+            </div>
+
+            <!-- Headline Metric KPI Cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div class="p-4 rounded-xl bg-slate-900/90 border border-slate-800">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Overall Accuracy</div>
+                <div class="text-2xl font-mono font-extrabold text-white mt-1">${(m.exactAccuracy * 100).toFixed(2)}%</div>
+                <div class="text-[11px] font-mono text-slate-400 mt-0.5">${(cm.tn + cm.tp).toLocaleString()} / ${(actual0 + actual1).toLocaleString()} correct</div>
+              </div>
+              <div class="p-4 rounded-xl bg-indigo-950/40 border border-indigo-500/30">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-indigo-300">Binary F1 Score (Hate)</div>
+                <div class="text-2xl font-mono font-extrabold text-indigo-300 mt-1">${m.exactF1.toFixed(4)}</div>
+                <div class="text-[10px] font-mono text-slate-400 mt-0.5 truncate" title="${m.exactF1}">Exact: ${m.exactF1}</div>
+              </div>
+              <div class="p-4 rounded-xl bg-emerald-950/30 border border-emerald-500/25">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">Macro Avg F1</div>
+                <div class="text-2xl font-mono font-extrabold text-emerald-300 mt-1">${m.macroAvg.f1.toFixed(2)}</div>
+                <div class="text-[11px] font-mono text-slate-400 mt-0.5">P: ${m.macroAvg.precision.toFixed(2)} • R: ${m.macroAvg.recall.toFixed(2)}</div>
+              </div>
+              <div class="p-4 rounded-xl bg-slate-900/90 border border-slate-800">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Weighted Avg F1</div>
+                <div class="text-2xl font-mono font-extrabold text-slate-100 mt-1">${m.weightedAvg.f1.toFixed(2)}</div>
+                <div class="text-[11px] font-mono text-slate-400 mt-0.5">P: ${m.weightedAvg.precision.toFixed(2)} • R: ${m.weightedAvg.recall.toFixed(2)}</div>
+              </div>
+            </div>
+
+            <!-- Two-Column Detailed Breakdown: Classification Report + Confusion Matrix -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <!-- Classification Report Table -->
+              <div class="lg:col-span-7 bg-slate-950/70 border border-slate-800/90 rounded-xl overflow-hidden flex flex-col">
+                <div class="px-4 py-3 border-b border-slate-800/80 flex items-center justify-between">
+                  <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Classification Report</span>
+                  <span class="text-[11px] font-mono text-slate-400">sklearn.metrics</span>
+                </div>
+                <div class="overflow-x-auto flex-grow">
+                  <table class="w-full text-left border-collapse text-xs font-mono">
+                    <thead>
+                      <tr class="border-b border-slate-800/80 bg-slate-900/60 text-[11px] text-slate-400">
+                        <th class="py-2.5 px-4">Class / Metric</th>
+                        <th class="py-2.5 px-3 text-right">Precision</th>
+                        <th class="py-2.5 px-3 text-right">Recall</th>
+                        <th class="py-2.5 px-3 text-right">F1-Score</th>
+                        <th class="py-2.5 px-4 text-right">Support</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-800/60">
+                      ${m.classes.map(c => `
+                        <tr class="hover:bg-slate-900/50">
+                          <td class="py-3 px-4">
+                            <span class="inline-flex items-center gap-2">
+                              <span class="w-2 h-2 rounded-full ${c.label === '1' ? 'bg-rose-500' : 'bg-emerald-500'}"></span>
+                              <span class="text-white font-semibold">${c.label}</span>
+                              <span class="font-sans text-slate-400 text-[11px]">(${c.name})</span>
+                            </span>
+                          </td>
+                          <td class="py-3 px-3 text-right text-slate-200">${c.precision.toFixed(2)}</td>
+                          <td class="py-3 px-3 text-right text-slate-200">${c.recall.toFixed(2)}</td>
+                          <td class="py-3 px-3 text-right font-bold ${c.label === '1' ? 'text-rose-300' : 'text-emerald-300'}">${c.f1.toFixed(2)}</td>
+                          <td class="py-3 px-4 text-right text-slate-400">${c.support.toLocaleString()}</td>
+                        </tr>
+                      `).join('')}
+                      <tr class="bg-slate-900/40">
+                        <td class="py-2.5 px-4 text-slate-300 font-semibold">accuracy</td>
+                        <td class="py-2.5 px-3 text-right text-slate-600">—</td>
+                        <td class="py-2.5 px-3 text-right text-slate-600">—</td>
+                        <td class="py-2.5 px-3 text-right text-white font-bold">${m.accuracy.toFixed(2)}</td>
+                        <td class="py-2.5 px-4 text-right text-slate-400">${m.macroAvg.support.toLocaleString()}</td>
+                      </tr>
+                      <tr>
+                        <td class="py-2.5 px-4 text-slate-300">macro avg</td>
+                        <td class="py-2.5 px-3 text-right text-slate-200">${m.macroAvg.precision.toFixed(2)}</td>
+                        <td class="py-2.5 px-3 text-right text-slate-200">${m.macroAvg.recall.toFixed(2)}</td>
+                        <td class="py-2.5 px-3 text-right text-indigo-300 font-semibold">${m.macroAvg.f1.toFixed(2)}</td>
+                        <td class="py-2.5 px-4 text-right text-slate-400">${m.macroAvg.support.toLocaleString()}</td>
+                      </tr>
+                      <tr>
+                        <td class="py-2.5 px-4 text-slate-300">weighted avg</td>
+                        <td class="py-2.5 px-3 text-right text-slate-200">${m.weightedAvg.precision.toFixed(2)}</td>
+                        <td class="py-2.5 px-3 text-right text-slate-200">${m.weightedAvg.recall.toFixed(2)}</td>
+                        <td class="py-2.5 px-3 text-right text-indigo-300 font-semibold">${m.weightedAvg.f1.toFixed(2)}</td>
+                        <td class="py-2.5 px-4 text-right text-slate-400">${m.weightedAvg.support.toLocaleString()}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- Visual 2x2 Confusion Matrix -->
+              <div class="lg:col-span-5 bg-slate-950/70 border border-slate-800/90 rounded-xl p-4 flex flex-col justify-between space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Confusion Matrix</span>
+                  <span class="text-[11px] font-mono text-slate-400">Row-Normalized %</span>
+                </div>
+
+                <div class="space-y-2">
+                  <!-- Column Headers (Predicted) -->
+                  <div class="grid grid-cols-12 gap-2 items-center text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                    <div class="col-span-3 text-right pr-1">Actual \ Pred</div>
+                    <div class="col-span-4 text-center py-1 rounded bg-slate-900 border border-slate-800 text-emerald-300">Pred 0 (Non)</div>
+                    <div class="col-span-5 text-center py-1 rounded bg-slate-900 border border-slate-800 text-rose-300">Pred 1 (Hate)</div>
+                  </div>
+
+                  <!-- Row 0: Actual Non-Hate -->
+                  <div class="grid grid-cols-12 gap-2 items-stretch">
+                    <div class="col-span-3 flex flex-col justify-center items-end pr-1 text-right">
+                      <span class="text-xs font-mono font-bold text-emerald-300">Actual 0</span>
+                      <span class="text-[10px] text-slate-500">Non-Hate</span>
+                    </div>
+                    <div class="col-span-4 p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-center flex flex-col justify-center">
+                      <span class="text-[10px] font-mono uppercase text-emerald-300/80">TN</span>
+                      <span class="text-lg font-mono font-extrabold text-white">${cm.tn.toLocaleString()}</span>
+                      <span class="text-[11px] font-mono text-emerald-300">${tnPct}%</span>
+                    </div>
+                    <div class="col-span-5 p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-center flex flex-col justify-center">
+                      <span class="text-[10px] font-mono uppercase text-amber-300/80">FP</span>
+                      <span class="text-lg font-mono font-extrabold text-amber-200">${cm.fp.toLocaleString()}</span>
+                      <span class="text-[11px] font-mono text-amber-300/90">${fpPct}%</span>
+                    </div>
+                  </div>
+
+                  <!-- Row 1: Actual Hate -->
+                  <div class="grid grid-cols-12 gap-2 items-stretch">
+                    <div class="col-span-3 flex flex-col justify-center items-end pr-1 text-right">
+                      <span class="text-xs font-mono font-bold text-rose-300">Actual 1</span>
+                      <span class="text-[10px] text-slate-500">Hate</span>
+                    </div>
+                    <div class="col-span-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-center flex flex-col justify-center">
+                      <span class="text-[10px] font-mono uppercase text-rose-300/80">FN</span>
+                      <span class="text-lg font-mono font-extrabold text-rose-200">${cm.fn.toLocaleString()}</span>
+                      <span class="text-[11px] font-mono text-rose-300/90">${fnPct}%</span>
+                    </div>
+                    <div class="col-span-5 p-3 rounded-xl bg-indigo-500/20 border border-indigo-500/40 text-center flex flex-col justify-center">
+                      <span class="text-[10px] font-mono uppercase text-indigo-300/80">TP</span>
+                      <span class="text-lg font-mono font-extrabold text-white">${cm.tp.toLocaleString()}</span>
+                      <span class="text-[11px] font-mono text-indigo-300">${tpPct}%</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px] font-mono text-slate-400">
+                  <span>Raw: [[${cm.tn}, ${cm.fp}], [${cm.fn}, ${cm.tp}]]</span>
+                </div>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // Render Dataset Cards
+    function renderDatasetCards(filterMode = 'ALL') {
+      const grid = document.getElementById('dataset-cards-grid');
+      const filtered = DATASETS.filter(ds => {
+        if (filterMode === 'COMMERCIAL') return ds.commercialAllowed;
+        if (filterMode === 'NC') return !ds.commercialAllowed;
+        return true;
+      });
+
+      grid.innerHTML = filtered.map(ds => {
+        const licenseBadgeClass = ds.commercialAllowed
+          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+          : 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+
+        return `
+          <article class="glass-card rounded-2xl p-6 flex flex-col justify-between space-y-5 hover:border-indigo-500/40 transition">
+            <div class="space-y-4">
+              <!-- Top Metadata & License Badge -->
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-1 rounded-lg text-[11px] font-mono font-bold bg-slate-800 text-white border border-slate-700">
+                    ID: ${ds.index}
+                  </span>
+                  <span class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">
+                    ${ds.shortName}
+                  </span>
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-mono font-semibold border ${licenseBadgeClass}">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                  </svg>
+                  <span>License: ${ds.license}</span>
+                </span>
+              </div>
+
+              <!-- 1. Dataset Name -->
+              <div class="space-y-1">
+                <h3 class="text-base sm:text-lg font-bold text-white leading-snug">
+                  ${ds.title}
+                </h3>
+              </div>
+
+              <!-- Dataset Profile Grid (Rows & Columns) -->
+              <div class="grid grid-cols-2 gap-2.5">
+                <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800/90 text-center">
+                  <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Rows</div>
+                  <div class="text-sm font-mono font-bold text-white mt-0.5">${ds.stats.rows}</div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800/90 text-center">
+                  <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Columns</div>
+                  <div class="text-sm font-mono font-bold text-indigo-300 mt-0.5">${ds.stats.cols}</div>
+                </div>
+              </div>
+
+              <!-- Selected Columns (Important Info) -->
+              <div class="bg-indigo-950/35 border border-indigo-500/30 rounded-xl p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-300">
+                    <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                    </svg>
+                    <span>Selected Columns</span>
+                  </span>
+                  <span class="text-[10px] font-mono text-slate-400">Standardized 2-Column Schema</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
+                  <div class="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-900/90 border border-slate-800">
+                    <span class="text-slate-400">text ←</span>
+                    <span class="text-indigo-300 font-semibold">${ds.selectedColumns.text}</span>
+                  </div>
+                  <div class="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-900/90 border border-slate-800">
+                    <span class="text-slate-400">label ←</span>
+                    <span class="text-emerald-300 font-semibold">${ds.selectedColumns.label}</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Class Balance & Value Distribution -->
+              <div class="bg-slate-900/70 border border-slate-800/90 rounded-xl p-3.5 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+                    <svg class="w-3.5 h-3.5 text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                    </svg>
+                    <span>Value Distribution (Class Balance)</span>
+                  </span>
+                  <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-200 border border-slate-700 text-[10px] font-mono">
+                    Unique Labels: <strong class="text-white">${ds.uniqueCount}</strong>
+                  </span>
+                </div>
+
+                <!-- Visual Progress Bar -->
+                <div class="w-full h-3 rounded-full bg-slate-800 overflow-hidden flex shadow-inner">
+                  <div class="bg-rose-500 h-full transition-all duration-500" style="width: ${ds.distribution.hatePct}%" title="Hate (${ds.distribution.hateLabel}): ${ds.distribution.hateCount} (${ds.distribution.hatePct}%)"></div>
+                  <div class="bg-emerald-500 h-full transition-all duration-500" style="width: ${ds.distribution.nonHatePct}%" title="Non-Hate (${ds.distribution.nonHateLabel}): ${ds.distribution.nonHateCount} (${ds.distribution.nonHatePct}%)"></div>
+                </div>
+
+                <!-- Exact Counts & Percentages -->
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                  <div class="flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-sm bg-rose-500 shrink-0"></span>
+                    <span class="text-slate-400">Hate (${ds.distribution.hateLabel}):</span>
+                    <span class="text-rose-300 font-semibold">${ds.distribution.hateCount} (${ds.distribution.hatePct}%)</span>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-sm bg-emerald-500 shrink-0"></span>
+                    <span class="text-slate-400">Non-Hate (${ds.distribution.nonHateLabel}):</span>
+                    <span class="text-emerald-300 font-semibold">${ds.distribution.nonHateCount} (${ds.distribution.nonHatePct}%)</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 2 & 3. Clickable Research Paper Link & Dataset Link -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <a href="${ds.paperUrl}" target="_blank" rel="noopener noreferrer"
+                  class="flex items-center justify-between px-4 py-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-100 border border-slate-700 text-xs font-semibold transition">
+                  <span class="flex items-center gap-2">
+                    <svg class="w-4 h-4 text-indigo-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                    </svg>
+                    <span>Research Paper Link</span>
+                  </span>
+                  <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                  </svg>
+                </a>
+
+                <a href="${ds.datasetUrl}" target="_blank" rel="noopener noreferrer"
+                  class="flex items-center justify-between px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md shadow-indigo-500/20 transition">
+                  <span class="flex items-center gap-2">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" />
+                    </svg>
+                    <span>Dataset Link</span>
+                  </span>
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                  </svg>
+                </a>
+              </div>
+
+              <!-- 4. Visible Copyable Citation Text -->
+              <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Citation</span>
+                  <div class="flex items-center gap-1.5">
+                    <button onclick="copyCitation('${ds.id}', 'text')"
+                      class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-medium transition cursor-pointer">
+                      <svg class="w-3 h-3 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                      </svg>
+                      <span>Copy Citation</span>
+                    </button>
+                    <button onclick="copyCitation('${ds.id}', 'bibtex')"
+                      class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 text-[11px] font-mono font-medium transition cursor-pointer">
+                      <span>Copy BibTeX</span>
+                    </button>
+                  </div>
+                </div>
+                <p class="text-xs text-slate-300 leading-relaxed select-all font-normal bg-slate-900/70 p-2.5 rounded-lg border border-slate-800/70">
+                  ${ds.citationText}
+                </p>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function filterDatasets(mode) {
+      document.querySelectorAll('.lic-filter-btn').forEach(btn => {
+        btn.classList.remove('bg-indigo-600', 'text-white');
+        btn.classList.add('bg-slate-800', 'text-slate-300');
+      });
+      const active = document.getElementById(`lic-btn-${mode}`);
+      if (active) {
+        active.classList.remove('bg-slate-800', 'text-slate-300');
+        active.classList.add('bg-indigo-600', 'text-white');
+      }
+      renderDatasetCards(mode);
+    }
+
+    // Boot Application
+    window.addEventListener('DOMContentLoaded', () => {
+      renderTestedModels();
+      renderDatasetCards('ALL');
+    });
+  </script>
+</body>
+</html>
